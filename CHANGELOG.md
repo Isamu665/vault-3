@@ -1,6 +1,6 @@
 # Notas de atualização do V.A.U.L.T.
 
-## Em preparação
+## 8 de dezembro de 2026
 
 - A regra de orçamento e a autorização do assistente acompanham a conta em todos os dispositivos. A regra antiga é recuperada ao abrir o navegador onde foi personalizada. A autorização da IA pode ser concedida ou revogada em Conversar.
 
