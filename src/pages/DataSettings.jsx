@@ -5,6 +5,7 @@ import { checkAccount, ownedRecords, importRecords } from '@/api/dataTransfer';
 import { useAuth } from '@/lib/AuthContext';
 import { prepareImport, validateBackup, buildBackup, MAX_BACKUP_BYTES } from '@/lib/data-transfer.mjs';
 import { readPreferences, restorePreferences } from '@/lib/dataTransfer/preferences.mjs';
+import { RULE, loadPreference, normalizeRule, savePreference, preferenceKey } from '@/api/accountPreferences';
 import { SPEC_BY_NAME } from '@/lib/dataTransfer/schema.mjs';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
@@ -19,7 +20,11 @@ export default function DataSettings() {
     setBusy(true); setError(''); setNotice(''); setProgress('Lendo seus dados…');
     try {
       await checkAccount(user.id);
-      const file = await buildBackup(entity => vault.entities[entity].list(), user.id, readPreferences(localStorage, user.id), p => setProgress(p.label + ' · ' + p.done + '/' + p.total));
+      const preferences = readPreferences(localStorage, user.id);
+      delete preferences.localStorage[RULE];
+      const rule = await loadPreference(user.id, RULE);
+      if (rule) preferences.localStorage[RULE] = rule;
+      const file = await buildBackup(entity => vault.entities[entity].list(), user.id, preferences, p => setProgress(p.label + ' · ' + p.done + '/' + p.total));
       await checkAccount(user.id);
       const url = URL.createObjectURL(new Blob([JSON.stringify(file)], { type: 'application/json' }));
       const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'vault-backup-' + new Date().toISOString().slice(0,10) + '.json';
@@ -57,14 +62,22 @@ export default function DataSettings() {
     try {
       const result = await importRecords(preview.payload, user.id);
       await checkAccount(user.id);
-      const prefs = restore ? restorePreferences(preview.rawPreferences, localStorage, user.id) : { restored: [], errors: [] };
+      const { [RULE]: rule, ...browser } = preview.rawPreferences.localStorage;
+      const prefs = restore ? restorePreferences({ localStorage: browser }, localStorage, user.id) : { restored: [], errors: [] };
+      if (restore && rule) {
+        try {
+          await savePreference(user.id, RULE, normalizeRule(rule));
+          await client.invalidateQueries({ queryKey: preferenceKey(user.id, RULE) });
+          prefs.restored.push('Regra de orçamento');
+        } catch { prefs.errors.push('Não foi possível restaurar a regra na conta.'); }
+      }
       setSummary({ ...result, prefs }); setPreview(null);
       await client.invalidateQueries({ queryKey: ['records', user.id] });
     } catch (e) { setError(e.message); } finally { setBusy(false); setProgress(''); }
   };
   return <div className="space-y-6"><PageHeader title="Importar e exportar dados" subtitle="Leve suas finanças com você e preserve uma cópia de segurança." />
     <section className="rounded-2xl border bg-card p-6 space-y-3"><Database className="text-indigo-400" /><h2 className="text-lg font-semibold">Sua conta</h2><p className="text-sm break-all">{user.email}</p><p className="text-sm text-muted-foreground">Os dados serão adicionados somente a esta conta. Senhas, sessões e credenciais não são transferidas.</p></section>
-    <section className="rounded-2xl border bg-card p-6 space-y-4"><h2 className="text-lg font-semibold">Exportar meus dados</h2><p className="text-sm text-muted-foreground">Inclui receitas, despesas, reservas, investimentos e seus vínculos, além das preferências disponíveis neste navegador. O JSON contém informações financeiras; guarde-o em local privado.</p><Button onClick={backup} disabled={busy} className="gap-2"><Download className="w-4 h-4" />Exportar JSON</Button></section>
+    <section className="rounded-2xl border bg-card p-6 space-y-4"><h2 className="text-lg font-semibold">Exportar meus dados</h2><p className="text-sm text-muted-foreground">Inclui receitas, despesas, reservas, investimentos e seus vínculos, além da regra de orçamento da conta e do tema deste navegador. O JSON contém informações financeiras; guarde-o em local privado.</p><Button onClick={backup} disabled={busy} className="gap-2"><Download className="w-4 h-4" />Exportar JSON</Button></section>
     <section className="rounded-2xl border bg-card p-6 space-y-4"><h2 className="text-lg font-semibold flex items-center gap-2"><Upload className="w-5 h-5" />Importar dados</h2><p className="text-sm text-muted-foreground">Aceita o backup V.A.U.L.T. v1 exportado pelo Base44 ou por este aplicativo e as listas JSON antigas. Limite: 8 MB e 10.000 registros. A prévia não grava dados.</p>
       {!summary && <div>
         <input ref={input} hidden type="file" accept=".json,application/json" onChange={read} disabled={busy} />
@@ -75,7 +88,7 @@ export default function DataSettings() {
       {preview && !busy && <ImportPreview preview={preview} onConfirm={apply} onCancel={reset} restore={restore} onRestore={setRestore} />}
       {summary && <div className="space-y-3" role="status"><p className="font-medium flex items-center gap-2 text-emerald-600"><CheckCircle2 className="w-5 h-5" />{summary.addedTotal} registro(s) adicionado(s)</p><p className="text-sm text-muted-foreground">{summary.duplicatesTotal} registro(s) já existentes foram preservados. Nenhum registro foi apagado ou sobrescrito.</p>
         <ul className="text-sm">{Object.entries(summary.added).filter(([, n]) => n > 0).map(([entity, n]) => <li key={entity}>{SPEC_BY_NAME[entity]?.label || entity}: {n}</li>)}</ul>
-        {summary.prefs.restored.length > 0 && <p className="text-sm">Restaurado neste navegador: {summary.prefs.restored.join(', ')}. Recarregue para aplicar.</p>}
+        {summary.prefs.restored.length > 0 && <p className="text-sm">Preferências restauradas: {summary.prefs.restored.join(', ')}. Recarregue para aplicar.</p>}
         {summary.prefs.errors.map(message => <p key={message} role="alert" className="text-destructive text-sm">{message}</p>)}
         <Button variant="outline" onClick={reset}>Importar outro arquivo</Button>{summary.prefs.restored.length > 0 && <Button variant="ghost" onClick={() => window.location.reload()}>Recarregar aplicativo</Button>}</div>}
     </section>{busy && <p role="status" className="text-sm text-muted-foreground">{progress}</p>}{error && <p role="alert" className="text-destructive break-words">{error}</p>}{notice && <p role="status" className="text-emerald-600">{notice}</p>}

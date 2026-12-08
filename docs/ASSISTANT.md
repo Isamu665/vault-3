@@ -14,15 +14,10 @@ Limites: 10.000 registros e 300.000 caracteres de contexto, sem envio parcial. H
 
 No primeiro uso de Conversar, o usuário autoriza a consulta à conta e o envio dos
 dados necessários ao Google/Gemini. A permissão é necessária para enviar perguntas
-e sugestões e fica salva por usuário neste navegador. Ao fechar o painel,
-iniciar nova conversa ou recarregar a página, não é necessário marcar novamente.
-Em outro navegador/dispositivo ou após limpar o armazenamento, autorize novamente.
-
-O rodapé confirma a permissão salva e oferece **Revogar permissão**. A revogação
-bloqueia novas perguntas e limpa a conversa atual. O estado é conferido novamente
-antes de enviar, e alterações em outras abas atualizam o painel. A permissão não
-entra em backups nem é transferida a outro usuário. Se o navegador bloquear o
-armazenamento, a permissão não é concedida e aparece uma mensagem de erro.
+e sugestões e fica salva na conta. A autorização antiga valia apenas para um navegador.
+Na primeira ativação desta versão, confirme o uso em todos os seus dispositivos.
+Em **Privacidade do assistente**, você pode revogar o acesso. O servidor verifica a
+permissão antes de consultar os dados para cada pergunta. A autorização fica fora dos backups.
 
 O servidor mantém a verificação `shareAccount: true` por requisição; a permissão
 salva apenas substitui a necessidade de marcar a caixa a cada abertura. A prévia

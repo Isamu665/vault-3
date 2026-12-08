@@ -1,5 +1,9 @@
 # Notas de atualização do V.A.U.L.T.
 
+## Em preparação
+
+- A regra de orçamento e a autorização do assistente acompanham a conta em todos os dispositivos. A regra antiga é recuperada ao abrir o navegador onde foi personalizada. A autorização da IA pode ser concedida ou revogada em Conversar.
+
 ## 27 de novembro de 2026
 
 - O Modo Work reconhece formas de pagamento como “Pix” independentemente de maiúsculas ou minúsculas ao preparar despesas.
@@ -33,3 +37,4 @@
 - O filtro de categoria afeta o detalhamento dos relatórios. Os totais gerais continuam representando todo o período.
 - O painel informa quando ainda não há meta mensal. Melhoramos nomes de controles, mensagens de acesso e confirmações de exclusão.
 - Categorias em uso podem ser arquivadas para preservar o histórico.
+

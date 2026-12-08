@@ -14,7 +14,8 @@ import AccountEvidence from './AccountEvidence';
 import InvestmentComparison from './InvestmentComparison';
 import InvestmentScenarios from './InvestmentScenarios';
 import { useAuth } from '@/lib/AuthContext';
-import { consentKey, hasAssistantConsent, saveAssistantConsent } from '@/lib/assistant-consent.mjs';
+import useAccountPreference from '@/hooks/useAccountPreference';
+import { CONSENT } from '@/api/accountPreferences';
 
 const WORK_QUESTIONS = ['Quero registrar uma despesa.', 'Quero anotar uma receita.', 'Quero criar uma conta a pagar.', 'Quero definir uma meta.'];
 const QUESTIONS = ['Analise meus gastos fixos e essenciais de outubro de 2026.', 'Quais contas ainda estão pendentes?', 'Quanto falta para minhas metas?'];
@@ -51,26 +52,15 @@ function AssistantContent({ onClose, userId }) {
   const ToolPanel = tool?.Component;
   const [workMode, setWorkMode] = useState(true);
   const [input, setInput] = useState(''), [sending, setSending] = useState(false), [error, setError] = useState('');
-  const readConsent = () => { try { return hasAssistantConsent(window.localStorage, userId); } catch { return false; } };
-  const [share, setShare] = useState(readConsent);
-  const changeConsent = granted => {
-    try {
-      saveAssistantConsent(window.localStorage, userId, granted);
-      setShare(granted); setError('');
-      if (!granted) { setMessages([]); }
-    } catch { setShare(false); setError('Não foi possível salvar a permissão. Verifique se o navegador permite armazenamento local e tente novamente.'); }
+  const permission = useAccountPreference(userId, CONSENT);
+  const share = permission.value === true && !permission.readError;
+  const changeConsent = async granted => {
+    try { await permission.save(granted); setError(''); }
+    catch { setError('A alteração da autorização não foi confirmada. Confira a conexão e tente novamente.'); }
   };
   useEffect(() => {
-    const refresh = event => {
-      if (event.type === 'focus' || event.key === null || event.key === consentKey(userId)) {
-        const granted = readConsent(); setShare(granted);
-        if (!granted) { controller.current?.abort(); setMessages([]); }
-      }
-    };
-    window.addEventListener('storage', refresh);
-    window.addEventListener('focus', refresh);
-    return () => { window.removeEventListener('storage', refresh); window.removeEventListener('focus', refresh); };
-  }, [userId]);
+    if (!share) { controller.current?.abort(); setMessages([]); }
+  }, [share]);
   const [actionRefresh, setActionRefresh] = useState(0);
   const [recording, setRecording] = useState(false);
   const recognition = useRef(null);
@@ -101,7 +91,7 @@ function AssistantContent({ onClose, userId }) {
   const send = async text => {
     const question = text.trim();
     if (!question || sending || recording) return;
-    if (!share || !readConsent()) { setShare(false); setError('Autorize o acesso aos dados da sua conta antes de usar o assistente.'); return; }
+    if (!share) { setError('Autorize o acesso aos dados da sua conta antes de usar o assistente.'); return; }
     setView('chat'); setError(''); setSending(true);
     setInput('');
     setMessages(previous => [...previous, { role: 'user', content: question }]);
@@ -112,7 +102,7 @@ function AssistantContent({ onClose, userId }) {
         body: { message: question, mode: workMode ? 'work' : 'chat', shareAccount: true, history: messages.slice(-6).map(m=>({role:m.role,content:m.content.slice(0,1200)})) },
         signal: request.signal,
       });
-      if (request.signal.aborted || !readConsent()) return;
+      if (request.signal.aborted) return;
       if (result.error) {
         let detail = '';
         try { detail = (await result.error.context?.json())?.error; } catch { /* use fallback */ }
@@ -131,7 +121,7 @@ function AssistantContent({ onClose, userId }) {
       }]);
       if(result.data.proposal) setActionRefresh(value=>value+1);
     } catch (e) {
-      if (!request.signal.aborted && readConsent()) {
+      if (!request.signal.aborted) {
         setError(e.message || 'Não foi possível responder agora.');
       }
     } finally { setSending(false); }
@@ -216,16 +206,16 @@ function AssistantContent({ onClose, userId }) {
     </div>
     {view === 'chat' && <label className="shrink-0 border-t px-4 py-2 flex items-center gap-2 text-xs"><input type="checkbox" checked={workMode} disabled={sending} onChange={event => setWorkMode(event.target.checked)} />Modo Work · preparar tarefas com confirmação</label>}
     {view === 'chat' && <form className="border-t p-4 bg-muted/20" onSubmit={e => { e.preventDefault(); send(input); }}>
-      {share ? (
+      {permission.loading ? <p role="status">Consultando autorização…</p> : share ? (
         <details className="mb-3 text-xs text-muted-foreground">
           <summary className="cursor-pointer">Privacidade do assistente</summary>
-          <button type="button" disabled={sending} className="mt-2 underline" onClick={() => changeConsent(false)}>Revogar acesso aos dados</button>
+          <button type="button" disabled={permission.saving} className="mt-2 underline" onClick={() => changeConsent(false)}>Revogar acesso aos dados</button>
         </details>
       ) : (
         <section className="mb-3 rounded-xl border bg-background p-3 text-xs">
           <p className="font-medium">Ativar a conversa com dados da conta</p>
-          <p className="mt-1 text-muted-foreground">Ao ativar, suas perguntas e os registros financeiros necessários à resposta são enviados ao Google Gemini. Isso pode incluir descrições, notas, valores, categorias, datas e identificadores. A autorização fica salva neste navegador e pode ser revogada em Privacidade do assistente.</p>
-          <Button type="button" size="sm" className="mt-2" disabled={sending} onClick={() => changeConsent(true)}>Autorizar e ativar conversa</Button>
+          <p className="mt-1 text-muted-foreground">Ao ativar, suas perguntas e os registros financeiros necessários à resposta são enviados ao Google Gemini. Isso pode incluir descrições, notas, valores, categorias, datas e identificadores. A autorização fica salva na sua conta para todos os dispositivos e pode ser revogada em Privacidade do assistente.</p>
+          <Button type="button" size="sm" className="mt-2" disabled={permission.saving} onClick={() => changeConsent(true)}>Autorizar e ativar conversa</Button>
         </section>
       )}
       <div className="flex gap-2"><Button type="button" variant="ghost" size="icon" aria-label={recording ? 'Encerrar ditado' : 'Ditar com o serviço de voz do navegador'} aria-pressed={recording} title={SpeechRecognition ? 'O áudio pode ser processado pelo provedor do navegador' : 'Ditado não disponível neste navegador'} disabled={sending || !SpeechRecognition} onClick={dictate}>{recording ? <MicOff className="w-4 h-4 text-rose-500" /> : <Mic className="w-4 h-4" />}</Button><textarea aria-label="Sua pergunta para a IA" rows={2} maxLength={4000} value={input} onChange={e => setInput(e.target.value)} onKeyDown={event => {

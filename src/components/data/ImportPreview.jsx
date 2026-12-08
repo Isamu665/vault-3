@@ -80,7 +80,7 @@ export default function ImportPreview({ preview, onConfirm, onCancel, restore, o
         </details>
       )}
 
-      {preview.preferences.available && (<label className="flex gap-2 items-start text-sm"><input type="checkbox" checked={restore} onChange={event => onRestore(event.target.checked)} /><span>Restaurar neste navegador: {preview.preferences.labels.join(', ')}. A regra de orçamento será vinculada à sua conta atual.</span></label>)}
+      {preview.preferences.available && (<label className="flex gap-2 items-start text-sm"><input type="checkbox" checked={restore} onChange={event => onRestore(event.target.checked)} /><span>Restaurar preferências: {preview.preferences.labels.join(', ')}. A regra de orçamento será vinculada à sua conta atual.</span></label>)}
 
       <div className="rounded-xl border bg-muted/40 p-4 text-sm">
         <p className="font-medium">

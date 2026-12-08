@@ -37,6 +37,12 @@ Deno.serve(async req => {
     const mode = body.mode === 'chat' ? 'chat' : 'work';
     const message = typeof body.message === 'string' ? body.message.trim() : '';
     if (!message || message.length > 4000) return respond({ error: 'Escreva até 4000 caracteres.' }, 400);
+    if (body.shareAccount === true) {
+      const { data, error } = await client.from('account_preferences').select('value')
+        .eq('user_id', identity.user.id).eq('name', 'assistant_consent_v1').maybeSingle();
+      if (error) return respond({ error: 'Não foi possível consultar a autorização da conta.' }, 503);
+      if (data?.value !== true) return respond({ error: 'Autorize o acesso aos dados em Privacidade do assistente.' }, 403);
+    }
     const key = Deno.env.get('GEMINI_API_KEY');
     if (!key) return respond({ error: 'A IA ainda não foi ativada pelo administrador. Os gráficos locais continuam disponíveis.' }, 503);
     const { data: permitted, error: quotaError } = await client.rpc('consume_assistant_quota');
@@ -132,4 +138,3 @@ Deno.serve(async req => {
     return respond({ error: 'Não foi possível responder agora.' }, 500);
   }
 });
-

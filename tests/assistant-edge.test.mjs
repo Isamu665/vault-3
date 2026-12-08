@@ -6,11 +6,11 @@ import ts from 'typescript';
 import {accountContext,ACCOUNT_ENTITIES,validateProposal} from '../supabase/functions/assistant/account-context.mjs';
 import {providerFailure} from '../supabase/functions/assistant/provider-error.mjs';
 const alice='00000000-0000-0000-0000-000000000001';
-async function fixture({rows=[],authorized=true,timeout=false,serviceKey='server-only-test-key',answer={content:'Análise pronta',proposal:null}}={}) {
+async function fixture({rows=[],consent=true,authorized=true,timeout=false,serviceKey='server-only-test-key',answer={content:'Análise pronta',proposal:null}}={}) {
  const trace={reads:[],inserts:[],rpcs:[],fetches:[],clientOptions:[]};let handler;
  const client={auth:{getUser:async()=>({data:{user:authorized?{id:alice}:null},error:null})},rpc:async(name,args)=>{trace.rpcs.push({name,args});return {data:name==='consume_assistant_quota'?true:{status:'applied'},error:null};},from(table){
    const filters={};let range=[0,499],insert;
-   const query={select(){return this;},eq(k,v){filters[k]=v;return this;},in(){return this;},order(){return this;},range(a,b){range=[a,b];return this;},insert(value){insert=value;return this;},async single(){trace.inserts.push({table,value:insert});return {data:{...insert,id:'proposal-id',status:'pending'},error:null};},then(resolve,reject){trace.reads.push({table,filters,range});return Promise.resolve({data:rows.slice(range[0],range[1]+1),error:null}).then(resolve,reject);}};return query;
+   const query={async maybeSingle(){return {data:{value:consent},error:null};},select(){return this;},eq(k,v){filters[k]=v;return this;},in(){return this;},order(){return this;},range(a,b){range=[a,b];return this;},insert(value){insert=value;return this;},async single(){trace.inserts.push({table,value:insert});return {data:{...insert,id:'proposal-id',status:'pending'},error:null};},then(resolve,reject){trace.reads.push({table,filters,range});return Promise.resolve({data:rows.slice(range[0],range[1]+1),error:null}).then(resolve,reject);}};return query;
  }};
  const source=(await readFile(new URL('../supabase/functions/assistant/index.ts',import.meta.url),'utf8')).replace(/^import .*;\r?\n/gm,'');
  vm.runInNewContext(ts.transpile(source,{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.None}),{
@@ -22,6 +22,7 @@ async function fixture({rows=[],authorized=true,timeout=false,serviceKey='server
  return {trace,call:async body=>{const response=await handler(new Request('https://example.invalid/functions/v1/assistant',{method:'POST',headers:{authorization:'Bearer test',origin:'https://isamu665.github.io','content-type':'application/json'},body:JSON.stringify(body)}));return {status:response.status,body:await response.json()};}};
 }
 test('edge requires auth and never reads or forwards account data without per-request consent',async()=>{
+ const revoked=await fixture({consent:false});assert.equal((await revoked.call({message:'oi',shareAccount:true})).status,403);assert.equal(revoked.trace.fetches.length,0);assert.equal(revoked.trace.reads.length,0);
  const denied=await fixture({authorized:false});assert.equal((await denied.call({message:'oi',shareAccount:true})).status,401);assert.equal(denied.trace.fetches.length,0);
  const f=await fixture();assert.equal((await f.call({message:'oi',snapshot:{income:999999}})).status,200);assert.equal(f.trace.reads.length,0);assert.equal(JSON.parse(f.trace.fetches[0].body.contents[0].parts[0].text).context,null);
 });

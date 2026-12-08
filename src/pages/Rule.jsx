@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Settings2, RotateCcw } from 'lucide-react';
 import useCollection from '@/hooks/useCollection';
-import useRuleConfig from '@/hooks/useRuleConfig';
+import useRuleConfig, { DEFAULT_RULE_CONFIG } from '@/hooks/useRuleConfig';
 import PageHeader from '@/components/finance/PageHeader';
 import MonthPicker from '@/components/finance/MonthPicker';
 import { Progress } from '@/components/ui/progress';
@@ -23,7 +23,14 @@ export default function Rule() {
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth());
   const [showConfig, setShowConfig] = useState(false);
-  const { config, updatePercentage, resetConfig } = useRuleConfig();
+  const { config, save, loading, saving, error } = useRuleConfig();
+  const [draft, setDraft] = useState(null);
+  const editor = draft ?? config;
+  const updatePercentage = (key, value) => setDraft({ categories: editor.categories.map(category =>
+    category.key === key ? { ...category, percentage: Math.max(0, Math.min(100, Number(value) || 0)) } : category) });
+  const saveRule = async () => {
+    try { await save(editor); setDraft(null); setShowConfig(false); } catch { /* Error appears in the editor. */ }
+  };
   const { items: incomes } = useCollection('Income');
   const { items: expenses } = useCollection('Expense');
   const { items: categories } = useCollection('Category', 'name');
@@ -46,13 +53,13 @@ export default function Rule() {
   const patrimonyCats = patrimonyBreakdown(reserveTxs, investmentTxs, reserves, investments, year, month);
 
   const ruleTitle = `Regra ${config.categories.map((c) => c.percentage).join('/')}`;
-  const totalPct = config.categories.reduce((s, c) => s + c.percentage, 0);
+  const totalPct = editor.categories.reduce((s, c) => s + c.percentage, 0);
 
   return (
     <div>
       <PageHeader title={ruleTitle} subtitle={`Receita do mês: ${brl(income)}`}>
         <MonthPicker year={year} month={month} onChange={(y, m) => { setYear(y); setMonth(m); }} />
-        <Button variant="outline" className="rounded-full gap-2" onClick={() => setShowConfig(!showConfig)}>
+        <Button variant="outline" className="rounded-full gap-2" onClick={() => { setDraft(null); setShowConfig(!showConfig); }}>
           <Settings2 className="w-4 h-4" /> Personalizar
         </Button>
       </PageHeader>
@@ -60,26 +67,28 @@ export default function Rule() {
       {showConfig && (
         <div className="rounded-2xl border bg-card p-5 shadow-sm mb-6">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="font-semibold">Personalizar regra</h3><p className="text-xs text-muted-foreground">Preferência salva neste navegador para sua conta.</p>
-            <Button variant="ghost" size="sm" className="gap-2" onClick={resetConfig}>
+            <h3 className="font-semibold">Personalizar regra</h3><p className="text-xs text-muted-foreground">Os percentuais ficam salvos na sua conta.</p>
+            <Button variant="ghost" size="sm" className="gap-2" disabled={loading || saving} onClick={() => setDraft(DEFAULT_RULE_CONFIG)}>
               <RotateCcw className="w-3.5 h-3.5" /> Restaurar padrão
             </Button>
           </div>
           <div className="grid gap-4 sm:grid-cols-3">
-            {config.categories.map((c) => (
+            {editor.categories.map((c) => (
               <div key={c.key}>
                 <Label className="flex items-center gap-2">
                   <span className="w-2.5 h-2.5 rounded-full" style={{ background: c.color }} />
                   {c.label}
                 </Label>
                 <div className="flex items-center gap-2 mt-2">
-                  <Input type="number" min="0" max="100" value={c.percentage}
+                  <Input disabled={loading || saving} type="number" min="0" max="100" value={c.percentage}
                     onChange={(e) => updatePercentage(c.key, e.target.value)} />
                   <span className="text-sm text-muted-foreground">%</span>
                 </div>
               </div>
             ))}
           </div>
+          {error && <p role="alert">Não foi possível sincronizar sua regra. Confira a conexão e tente novamente.</p>}
+          <Button className="mt-4" disabled={loading || saving || !draft} onClick={saveRule}>{saving ? 'Salvando…' : 'Salvar regra'}</Button>
           {totalPct !== 100 && (
             <p className="text-sm text-amber-600 dark:text-amber-500 mt-4">
               Atenção: a soma das porcentagens é {totalPct}%, não 100%.

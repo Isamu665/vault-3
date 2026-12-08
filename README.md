@@ -6,6 +6,10 @@
 
 ## Últimas atualizações
 
+**Em preparação**
+
+- A regra de orçamento e a autorização do assistente acompanham a conta em todos os dispositivos. A regra antiga é recuperada ao abrir o navegador onde foi personalizada. A autorização da IA pode ser concedida ou revogada em Conversar.
+
 **27 de novembro de 2026** — O Modo Work reconhece “Pix” ao preparar despesas. A atualização protege as propostas e a baixa de contas e restringe as notificações de alterações ao titular.
 
 **11 de novembro de 2026**
@@ -86,7 +90,7 @@ Abra o assistente pelo botão flutuante disponível nas telas do aplicativo. Voc
 - “Quais categorias concentram minhas despesas?”
 - “Quais contas tenho a pagar?”
 
-Para conversar, é necessário autorizar a consulta à conta e o envio dos dados necessários ao **Google/Gemini**, incluindo valores, datas, categorias, descrições e notas. Essa permissão fica salva por usuário neste navegador e pode ser retirada em **Revogar permissão**. Credenciais e sessões não são enviadas.
+Para conversar, é necessário autorizar a consulta à conta e o envio dos dados necessários ao **Google/Gemini**, incluindo valores, datas, categorias, descrições e notas. Essa permissão fica salva na conta e pode ser retirada em **Privacidade do assistente → Revogar acesso aos dados**. Credenciais e sessões não são enviadas.
 
 O assistente também pode propor a criação ou atualização de **receitas, despesas, contas e metas**. Confira a prévia: a alteração só é aplicada após uma confirmação específica sua. A permissão para consultar dados não autoriza alterações automaticamente.
 
@@ -116,7 +120,7 @@ O V.A.U.L.T é uma **PWA**, sem necessidade de APK. O cache mantém os arquivos 
 
 Os registros são vinculados à sua conta no Supabase, com regras de acesso por usuário no banco de dados. O cache offline da interface não armazena respostas de API, dados financeiros ou respostas da IA. A sessão de login utiliza o armazenamento padrão do Supabase no navegador.
 
-A personalização da regra de orçamento fica neste navegador, separada por usuário, e não sincroniza entre dispositivos. A autorização do assistente também é específica por usuário e navegador e não entra nos backups.
+A regra de orçamento acompanha a conta. O backup pode restaurar a regra. A autorização do assistente é separada e revogável em qualquer dispositivo.
 
 ## Para quem deseja desenvolver
 
@@ -137,3 +141,4 @@ npm run typecheck
 O projeto registra problemas de tipagem herdados nas telas e componentes antigos, além de avisos de tamanho de pacotes no build. Operações de negócio com vários registros, especialmente reservas e investimentos, ainda exigem atenção a alterações concorrentes.
 
 Nunca inclua chaves administrativas, segredos de provedores ou dados financeiros em commits ou variáveis públicas do frontend.
+
